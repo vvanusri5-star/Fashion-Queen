@@ -1,0 +1,472 @@
+import React, { useMemo, useState } from "react";
+import { ShoppingCart, Heart, Search, Filter, Star, X } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Badge } from "@/components/ui/badge";
+import { Card, CardContent, CardFooter, CardHeader } from "@/components/ui/card";
+import {
+  Sheet,
+  SheetContent,
+  SheetHeader,
+  SheetTitle,
+  SheetTrigger,
+} from "@/components/ui/sheet";
+import { Slider } from "@/components/ui/slider";
+import { Checkbox } from "@/components/ui/checkbox";
+import { cn } from "@/lib/utils";
+
+// ---------- Mock Data ----------
+const PRODUCTS = [
+  {
+    id: "d1",
+    name: "Aster Satin Slip Dress",
+    price: 79,
+    rating: 4.6,
+    colors: ["Black", "Emerald", "Champagne"],
+    sizes: ["XS", "S", "M", "L"],
+    tags: ["Evening", "Wedding Guest"],
+  },
+  {
+    id: "d2",
+    name: "Daylily Summer Sundress",
+    price: 49,
+    rating: 4.3,
+    colors: ["Lemon", "Sky", "Coral"],
+    sizes: ["S", "M", "L", "XL"],
+    tags: ["Casual", "Vacation"],
+  },
+  {
+    id: "d3",
+    name: "Orchid Wrap Midi",
+    price: 99,
+    rating: 4.8,
+    colors: ["Ruby", "Teal"],
+    sizes: ["XS", "S", "M"],
+    tags: ["Cocktail", "Party"],
+  },
+  {
+    id: "d4",
+    name: "Iris Knit Bodycon",
+    price: 69,
+    rating: 4.1,
+    colors: ["Charcoal", "Lavender"],
+    sizes: ["M", "L", "XL"],
+    tags: ["Work", "Date Night"],
+  },
+  {
+    id: "d5",
+    name: "Peony Floral Maxi",
+    price: 129,
+    rating: 4.9,
+    colors: ["Navy", "Ivory"],
+    sizes: ["S", "M", "L"],
+    tags: ["Formal", "Bridesmaid"],
+  },
+  {
+    id: "d6",
+    name: "Dahlia Pleated Mini",
+    price: 59,
+    rating: 4.2,
+    colors: ["Rose", "Mint"],
+    sizes: ["XS", "S", "M", "L"],
+    tags: ["Party", "Weekend"],
+  },
+];
+
+const ALL_COLORS = Array.from(new Set(PRODUCTS.flatMap(p => p.colors)));
+const ALL_SIZES = Array.from(new Set(PRODUCTS.flatMap(p => p.sizes)));
+const ALL_TAGS = Array.from(new Set(PRODUCTS.flatMap(p => p.tags)));
+
+// ---------- Helpers ----------
+function money(n) {
+  return new Intl.NumberFormat(undefined, { style: "currency", currency: "USD" }).format(n);
+}
+
+function ImageMock({ seed = 0 }) {
+  const palette = [
+    "from-fuchsia-200 to-pink-300",
+    "from-blue-200 to-cyan-300",
+    "from-amber-200 to-orange-300",
+    "from-emerald-200 to-teal-300",
+    "from-violet-200 to-indigo-300",
+  ];
+  const pick = palette[seed % palette.length];
+  return (
+    <div className={cn(
+      "aspect-[3/4] w-full rounded-2xl bg-gradient-to-br",
+      pick,
+      "flex items-end justify-between p-3 text-white"
+    )}>
+      <Badge variant="secondary" className="backdrop-blur bg-white/40 text-white">NEW</Badge>
+      <Badge variant="secondary" className="backdrop-blur bg-white/40 text-white">2025</Badge>
+    </div>
+  );
+}
+
+// ---------- Main Component ----------
+export default function DressBoutique() {
+  const [query, setQuery] = useState("");
+  const [maxPrice, setMaxPrice] = useState(150);
+  const [colors, setColors] = useState([]); // string[]
+  const [sizes, setSizes] = useState([]); // string[]
+  const [tags, setTags] = useState([]); // string[]
+  const [sort, setSort] = useState("popular");
+  const [wishlist, setWishlist] = useState({}); // id: true
+  const [cart, setCart] = useState({}); // id -> qty
+
+  const result = useMemo(() => {
+    let list = PRODUCTS.filter((p) => p.price <= maxPrice);
+
+    if (colors.length) list = list.filter(p => p.colors.some(c => colors.includes(c)));
+    if (sizes.length) list = list.filter(p => p.sizes.some(s => sizes.includes(s)));
+    if (tags.length) list = list.filter(p => p.tags.some(t => tags.includes(t)));
+
+    if (query.trim()) {
+      const q = query.toLowerCase();
+      list = list.filter(p =>
+        p.name.toLowerCase().includes(q) ||
+        p.colors.some(c => c.toLowerCase().includes(q)) ||
+        p.tags.some(t => t.toLowerCase().includes(q))
+      );
+    }
+
+    const score = (p) => ({
+      popular: -p.rating,
+      priceLow: p.price,
+      priceHigh: -p.price,
+      rating: -p.rating,
+    })[sort] ?? 0;
+
+    return list.sort((a, b) => score(a) - score(b));
+  }, [query, maxPrice, colors, sizes, tags, sort]);
+
+  const cartCount = Object.values(cart).reduce((a, b) => a + b, 0);
+  const cartTotal = Object.entries(cart).reduce((sum, [id, qty]) => {
+    const p = PRODUCTS.find(p => p.id === id);
+    return sum + (p ? p.price * qty : 0);
+  }, 0);
+
+  const toggle = (mapSetter, id) => mapSetter(prev => ({ ...prev, [id]: !prev[id] }));
+
+  const addToCart = (id) => setCart(prev => ({ ...prev, [id]: (prev[id] || 0) + 1 }));
+  const removeFromCart = (id) => setCart(prev => {
+    const next = { ...prev };
+    if (!next[id]) return prev;
+    if (next[id] === 1) delete next[id]; else next[id] -= 1;
+    return next;
+  });
+
+  return (
+    <div className="min-h-screen bg-gradient-to-b from-rose-50 to-white">
+      {/* Header */}
+      <header className="sticky top-0 z-40 backdrop-blur bg-white/70 border-b">
+        <div className="max-w-6xl mx-auto px-4 py-3 flex items-center gap-3">
+          <div className="font-semibold text-xl tracking-tight">Bloom Boutique</div>
+          <div className="ml-auto flex items-center gap-2">
+            <div className="relative hidden md:block">
+              <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 opacity-60" />
+              <Input
+                value={query}
+                onChange={(e) => setQuery(e.target.value)}
+                placeholder="Search dresses, colors, tags..."
+                className="pl-9 w-[320px] rounded-xl"
+              />
+            </div>
+
+            <Sheet>
+              <SheetTrigger asChild>
+                <Button variant="outline" className="rounded-xl">
+                  <Filter className="mr-2 h-4 w-4" /> Filters
+                </Button>
+              </SheetTrigger>
+              <SheetContent side="right" className="w-[340px] sm:w-[420px]">
+                <SheetHeader>
+                  <SheetTitle>Refine Results</SheetTitle>
+                </SheetHeader>
+
+                <div className="space-y-7 py-6">
+                  <section>
+                    <div className="mb-3 text-sm font-medium">Max Price: {money(maxPrice)}</div>
+                    <Slider
+                      value={[maxPrice]}
+                      max={150}
+                      min={30}
+                      step={1}
+                      onValueChange={(v) => setMaxPrice(v[0])}
+                    />
+                  </section>
+
+                  <Facet
+                    title="Colors"
+                    options={ALL_COLORS}
+                    values={colors}
+                    onChange={setColors}
+                  />
+                  <Facet
+                    title="Sizes"
+                    options={ALL_SIZES}
+                    values={sizes}
+                    onChange={setSizes}
+                  />
+                  <Facet
+                    title="Occasion"
+                    options={ALL_TAGS}
+                    values={tags}
+                    onChange={setTags}
+                  />
+
+                  <div className="pt-2">
+                    <div className="text-sm font-medium mb-2">Sort By</div>
+                    <div className="grid grid-cols-2 gap-2">
+                      {[
+                        ["popular", "Most Popular"],
+                        ["priceLow", "Price: Low → High"],
+                        ["priceHigh", "Price: High → Low"],
+                        ["rating", "Top Rated"],
+                      ].map(([key, label]) => (
+                        <Button
+                          key={key}
+                          variant={sort === key ? "default" : "outline"}
+                          className="rounded-xl"
+                          onClick={() => setSort(key)}
+                        >
+                          {label}
+                        </Button>
+                      ))}
+                    </div>
+                  </div>
+                </div>
+              </SheetContent>
+            </Sheet>
+
+            <CartSheet
+              cart={cart}
+              onAdd={addToCart}
+              onRemove={removeFromCart}
+              total={cartTotal}
+              count={cartCount}
+            />
+          </div>
+        </div>
+      </header>
+
+      {/* Hero */}
+      <section className="max-w-6xl mx-auto px-4 pt-10">
+        <div className="grid md:grid-cols-2 gap-6 items-center">
+          <div>
+            <h1 className="text-3xl md:text-5xl font-bold leading-tight">
+              Dresses that bloom with you.
+            </h1>
+            <p className="mt-3 text-muted-foreground max-w-prose">
+              Discover curated styles for every moment—brunch to black tie. Ethically made,
+              beautifully priced.
+            </p>
+            <div className="mt-5 flex gap-3">
+              <Button className="rounded-xl">Shop New Arrivals</Button>
+              <Button variant="outline" className="rounded-xl">Explore Essentials</Button>
+            </div>
+          </div>
+          <div className="grid grid-cols-3 gap-4">
+            {[0,1,2].map((i) => (
+              <div key={i} className="space-y-3">
+                <ImageMock seed={i} />
+                <div className="h-2 w-16 rounded-full bg-rose-200" />
+              </div>
+            ))}
+          </div>
+        </div>
+      </section>
+
+      {/* Active filters & search (mobile) */}
+      <section className="max-w-6xl mx-auto px-4 mt-6 md:hidden">
+        <div className="relative">
+          <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 opacity-60" />
+          <Input
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            placeholder="Search dresses, colors, tags..."
+            className="pl-9 rounded-xl"
+          />
+        </div>
+      </section>
+
+      {/* Results */}
+      <main className="max-w-6xl mx-auto px-4 py-8">
+        <div className="flex items-center justify-between mb-4">
+          <div className="text-sm text-muted-foreground">
+            Showing <span className="font-medium">{result.length}</span> of {PRODUCTS.length}
+          </div>
+          <div className="hidden md:flex gap-2 flex-wrap">
+            {colors.map((c) => (
+              <Badge key={c} className="rounded-xl" variant="secondary">
+                {c} <X className="ml-1 h-3 w-3 cursor-pointer" onClick={() => setColors(colors.filter(x => x !== c))} />
+              </Badge>
+            ))}
+            {sizes.map((s) => (
+              <Badge key={s} className="rounded-xl" variant="secondary">
+                {s} <X className="ml-1 h-3 w-3 cursor-pointer" onClick={() => setSizes(sizes.filter(x => x !== s))} />
+              </Badge>
+            ))}
+            {tags.map((t) => (
+              <Badge key={t} className="rounded-xl" variant="secondary">
+                {t} <X className="ml-1 h-3 w-3 cursor-pointer" onClick={() => setTags(tags.filter(x => x !== t))} />
+              </Badge>
+            ))}
+            {(colors.length + sizes.length + tags.length > 0) && (
+              <Button variant="ghost" onClick={() => { setColors([]); setSizes([]); setTags([]); }}>
+                Clear all
+              </Button>
+            )}
+          </div>
+        </div>
+
+        <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-6">
+          {result.map((p, idx) => (
+            <Card key={p.id} className="rounded-2xl overflow-hidden">
+              <CardHeader className="p-0">
+                <div className="relative">
+                  <ImageMock seed={idx} />
+                  <Button
+                    size="icon"
+                    variant="secondary"
+                    className={cn(
+                      "absolute right-3 top-3 rounded-full",
+                      wishlist[p.id] ? "bg-rose-600 text-white" : "bg-white"
+                    )}
+                    onClick={() => setWishlist(prev => ({ ...prev, [p.id]: !prev[p.id] }))}
+                    aria-label="Add to wishlist"
+                  >
+                    <Heart className={cn("h-5 w-5", wishlist[p.id] && "fill-current")} />
+                  </Button>
+                </div>
+              </CardHeader>
+              <CardContent className="pt-4">
+                <div className="flex items-start justify-between gap-3">
+                  <div>
+                    <div className="font-medium leading-tight">{p.name}</div>
+                    <div className="text-sm text-muted-foreground">{p.colors.join(" • ")}</div>
+                  </div>
+                  <div className="text-right">
+                    <div className="font-semibold">{money(p.price)}</div>
+                    <div className="flex items-center justify-end gap-1 text-sm">
+                      <Star className="h-4 w-4 fill-yellow-400" /> {p.rating}
+                    </div>
+                  </div>
+                </div>
+                <div className="mt-2 flex flex-wrap gap-2">
+                  {p.tags.map(tag => (
+                    <Badge key={tag} variant="outline" className="rounded-xl">{tag}</Badge>
+                  ))}
+                </div>
+              </CardContent>
+              <CardFooter className="flex items-center gap-2">
+                <select className="flex-1 rounded-xl border px-3 py-2">
+                  {p.sizes.map(s => (<option key={s}>{s}</option>))}
+                </select>
+                <Button className="rounded-xl flex-1" onClick={() => addToCart(p.id)}>
+                  <ShoppingCart className="mr-2 h-4 w-4" /> Add
+                </Button>
+              </CardFooter>
+            </Card>
+          ))}
+        </div>
+      </main>
+
+      {/* Footer */}
+      <footer className="border-t">
+        <div className="max-w-6xl mx-auto px-4 py-10 grid gap-6 md:grid-cols-3">
+          <div>
+            <div className="font-semibold text-lg">Bloom Boutique</div>
+            <p className="text-sm text-muted-foreground mt-2">
+              Ethically crafted dresses. Free shipping over $75.
+            </p>
+          </div>
+          <div>
+            <div className="font-medium mb-2">Customer Care</div>
+            <ul className="space-y-2 text-sm text-muted-foreground">
+              <li>Shipping & Returns</li>
+              <li>Size Guide</li>
+              <li>Contact Us</li>
+            </ul>
+          </div>
+          <div>
+            <div className="font-medium mb-2">Join our list</div>
+            <div className="flex gap-2">
+              <Input placeholder="Email address" className="rounded-xl" />
+              <Button className="rounded-xl">Subscribe</Button>
+            </div>
+          </div>
+        </div>
+      </footer>
+    </div>
+  );
+}
+
+// ---------- Facet Component ----------
+function Facet({ title, options, values, onChange }) {
+  const toggle = (val) => {
+    if (values.includes(val)) onChange(values.filter((v) => v !== val));
+    else onChange([...values, val]);
+  };
+  return (
+    <div>
+      <div className="text-sm font-medium mb-2">{title}</div>
+      <div className="grid grid-cols-2 gap-2">
+        {options.map((opt) => (
+          <label key={opt} className="flex items-center gap-2 rounded-xl border p-2 cursor-pointer">
+            <Checkbox checked={values.includes(opt)} onCheckedChange={() => toggle(opt)} />
+            <span className="text-sm">{opt}</span>
+          </label>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+// ---------- Cart Sheet ----------
+function CartSheet({ cart, onAdd, onRemove, total, count }) {
+  const entries = Object.entries(cart);
+  return (
+    <Sheet>
+      <SheetTrigger asChild>
+        <Button className="rounded-xl">
+          <ShoppingCart className="mr-2 h-4 w-4" /> Cart ({count})
+        </Button>
+      </SheetTrigger>
+      <SheetContent side="right" className="w-[360px]">
+        <SheetHeader>
+          <SheetTitle>Your Cart</SheetTitle>
+        </SheetHeader>
+        <div className="py-6 space-y-4">
+          {entries.length === 0 && (
+            <div className="text-sm text-muted-foreground">Your cart is empty.</div>
+          )}
+          {entries.map(([id, qty]) => {
+            const p = PRODUCTS.find((x) => x.id === id);
+            if (!p) return null;
+            return (
+              <div key={id} className="flex items-center justify-between gap-3">
+                <div className="flex-1">
+                  <div className="font-medium leading-tight">{p.name}</div>
+                  <div className="text-sm text-muted-foreground">{money(p.price)} × {qty}</div>
+                </div>
+                <div className="flex items-center gap-2">
+                  <Button variant="outline" size="icon" className="rounded-xl" onClick={() => onRemove(id)}>-</Button>
+                  <div className="w-8 text-center">{qty}</div>
+                  <Button variant="outline" size="icon" className="rounded-xl" onClick={() => onAdd(id)}>+</Button>
+                </div>
+              </div>
+            );
+          })}
+        </div>
+        <div className="mt-auto border-t pt-4">
+          <div className="flex items-center justify-between">
+            <div className="text-sm text-muted-foreground">Subtotal</div>
+            <div className="font-semibold">{money(total)}</div>
+          </div>
+          <Button className="w-full mt-4 rounded-xl">Checkout</Button>
+        </div>
+      </SheetContent>
+    </Sheet>
+  );
+}
